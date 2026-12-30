@@ -2,9 +2,9 @@
 
 A prototype for a bank's IT service desk. A custom ML model sends each IT ticket to the right team, and a managed foundation model writes the handover note. MSc in Data Science and AI, University of Moratuwa: Continuous Assessment in Applied AI Deployment.
 
-**Demo video:** TODO link | [Proposal](docs/PROPOSAL.md) | [Decision note](docs/DECISION_NOTE.md) | [Evidence](docs/EVIDENCE.md)
 
-![Architecture](docs/architecture.png)
+
+
 
 All data is **synthetic**. Every name, NIC, phone, account and card number is invented.
 
@@ -79,11 +79,9 @@ In the Actions tab, choose a workflow and press **Run workflow**.
 
 **Clean up:** delete the Vercel project, the Vercel token and the Gemini API key.
 
-## Reused work and own contributions
 
-**Reused or adapted** from the workshop by Ravindu Nirmal Fernando (28 November 2026), repositories: TODO link 1, TODO link 2
-- The overall pattern: train, evaluate, conditional gate, register as pending, a person approves, a separate GitHub Actions deployment, and a safety check around both models. The workshop used AWS; this version uses GitHub, Vercel and Gemini instead.
 
-**AI assistance:** the initial code and documents were drafted with Claude (Anthropic).
 
-**My contributions:** TODO. List only what you did yourself, for example: chose the use case and platform, reviewed and changed [what], set up and tested the cloud services, fixed [which problems], recorded the evidence.
+
+
+
