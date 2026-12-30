@@ -1,4 +1,4 @@
-"""The live model as a small web service on Render. Every prediction needs the secret key."""
+"""The live model as a small web service on Vercel. Every prediction needs the secret key."""
 import hmac
 import os
 import sys
@@ -7,12 +7,12 @@ from pathlib import Path
 from fastapi import Depends, FastAPI, Header, HTTPException
 from pydantic import BaseModel, Field
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "ml"))
+HERE = Path(__file__).resolve().parent
+sys.path[:0] = [str(HERE), str(HERE.parent / "ml")]  # in the bundle, or in the repository
 import inference  # noqa: E402
 
 app = FastAPI(title="Bank incident router", docs_url=None, redoc_url=None, openapi_url=None)
-MODEL_DIR = Path(os.environ.get("MODEL_DIR", ROOT / "live_model"))
+MODEL_DIR = Path(os.environ.get("MODEL_DIR", HERE / "live_model"))
 bundle = inference.model_fn(MODEL_DIR) if (MODEL_DIR / "model.joblib").exists() else None
 
 

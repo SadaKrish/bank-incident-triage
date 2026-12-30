@@ -10,7 +10,7 @@ import logging
 import sys
 from pathlib import Path
 
-from .clients import DependencyError, GeminiGuardrail, GeminiWriter, RenderRouter
+from .clients import DependencyError, GeminiGuardrail, GeminiWriter, LiveRouter
 from .service import TriageService
 
 
@@ -66,7 +66,7 @@ def main():
     a = p.parse_args()
     logging.basicConfig(level=logging.WARNING, format="%(levelname)s %(message)s")
     router, guardrail, writer = ((OfflineRouter(), OfflineGuardrail(), OfflineWriter()) if a.offline
-                                 else (RenderRouter(), GeminiGuardrail(), GeminiWriter()))
+                                 else (LiveRouter(), GeminiGuardrail(), GeminiWriter()))
     router = Down() if a.simulate == "router_down" else router
     guardrail = Down() if a.simulate == "guardrail_down" else guardrail
     writer = {"model_down": Down(), "unsafe_output": BadWriter()}.get(a.simulate, writer)

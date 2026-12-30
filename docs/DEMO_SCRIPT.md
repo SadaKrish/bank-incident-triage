@@ -1,6 +1,6 @@
 # Demo plan (maximum 5 minutes; aim for 4:30)
 
-Before recording: open the Render address with `/health` to wake the service, and open the browser tabs in order. Never show a page with a key on it.
+Before recording: open the live address with `/health` to wake the service, and open the browser tabs in order. Never show a page with a key on it.
 
 | Time | Show | Explain in your own words |
 |---|---|---|

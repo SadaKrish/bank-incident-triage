@@ -43,8 +43,8 @@ ax.text(132, y + 2, "pass", fontsize=10.5, ha="center")
 box(118, 77.5, "Rejected\n(not registered)", "#FBE3E0"); line([(118, 85), (118, 82.5)]); ax.text(120, 83.2, "fail", fontsize=10.5)
 
 y = 55
-for x, t, c in [(146, "Person approves\nthe version", "white"), (118, "Check: Approved\nand file unchanged", "white"), (92, "Render build\nand release", "white"),
-                (66, "Live model\non Render\n(secret key needed)", "#CFE8D4"), (40, "Smoke test\n(version, key,\nanswers)", "white")]:
+for x, t, c in [(146, "Person approves\nthe version", "white"), (118, "Check: Approved\nand file unchanged", "white"), (92, "Vercel build\nand release", "white"),
+                (66, "Live model\non Vercel\n(secret key needed)", "#CFE8D4"), (40, "Smoke test\n(version, key,\nanswers)", "white")]:
     box(x, y, t, c)
 line([(146, 85), (146, 60)])
 for a, b in [(146, 118), (118, 92), (92, 66)]:

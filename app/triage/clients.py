@@ -35,8 +35,8 @@ def post_json(url, body, headers, timeout=30, attempts=2):
         time.sleep(2 * attempt)
 
 
-class RenderRouter:
-    """Our own model on Render. Every request carries the secret key in a header."""
+class LiveRouter:
+    """Our own model on Vercel. Every request carries the secret key in a header."""
 
     def __init__(self):
         self.url = os.environ.get("ROUTER_URL", "").rstrip("/")
@@ -45,9 +45,8 @@ class RenderRouter:
     def route(self, short, description):
         if not (self.url and self.key):
             raise DependencyError("RouterNotConfigured")
-        # A free Render service sleeps after 15 quiet minutes and needs about a minute to wake up.
         return post_json(f"{self.url}/predict", {"short_description": short, "description": description},
-                         {"X-API-Key": self.key}, timeout=90)
+                         {"X-API-Key": self.key}, timeout=60)  # the first call after a quiet time is slower
 
 
 class ProviderBlocked(Exception):

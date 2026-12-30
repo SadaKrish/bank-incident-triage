@@ -1,4 +1,4 @@
-# RELEASE lane: separate workflow, and only this one can read the deployment secrets.
+# RELEASE lane: separate workflow, and only this one can read the deployment token.
 # Rollback uses this same workflow with the number of an older Approved version.
 name: deploy-model
 on:
@@ -17,18 +17,22 @@ jobs:
     timeout-minutes: 40
     env:
       VERSION: ${{ inputs.version }}
-      ROUTER_URL: ${{ vars.ROUTER_URL }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version-file: .python-version }
-      - name: Refuse anything that is not Approved
-        run: python registry/registry.py check "$VERSION"
-      - name: Deploy to Render
-        run: python scripts/deploy_render.py "$VERSION"
+      - name: Refuse anything that is not Approved, then collect the files
+        run: python scripts/build_bundle.py "$VERSION"
+      - name: Deploy to Vercel
+        run: |
+          project="bank-incident-router-${GITHUB_REPOSITORY_OWNER,,}"
+          npx --yes vercel@69.11.1 deploy bundle --prod --yes --logs --project "$project" --create-if-missing \
+            --token "$VERCEL_TOKEN" --env "ROUTER_API_KEY=$ROUTER_API_KEY" --meta "model=$VERSION"
+          echo "ROUTER_URL=${URL_OVERRIDE:-https://$project.vercel.app}" >> "$GITHUB_ENV"
         env:
-          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
-          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          ROUTER_API_KEY: ${{ secrets.ROUTER_API_KEY }}
+          URL_OVERRIDE: ${{ vars.ROUTER_URL }}
       - name: Check the live service
         run: python scripts/smoke_test.py "$VERSION"
         env:

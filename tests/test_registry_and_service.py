@@ -7,7 +7,7 @@ import pytest
 import yaml
 from fastapi.testclient import TestClient
 
-import deploy_render
+import build_bundle
 import main as service
 import registry
 import train as train_script
@@ -70,30 +70,22 @@ def test_service_without_a_key_stays_closed(live, monkeypatch):
     assert live.post("/predict", json=TICKET, headers={"X-API-Key": ""}).status_code == 503
 
 
-@pytest.mark.parametrize("end,setting", [("live", "model-v2"), ("build_failed", "model-v1")])
-def test_failed_deployment_puts_the_old_version_back(monkeypatch, end, setting):
-    state = {"value": "model-v1"}
-
-    def call(method, path, body=None):
-        if method == "PUT":
-            state.update(body)
-        return {"id": "dep-1", "status": end, **state}
-
-    monkeypatch.setattr(deploy_render, "call", call)
-    if end == "live":
-        deploy_render.main("model-v2")
-    else:
-        with pytest.raises(SystemExit, match="previous version stays live"):
-            deploy_render.main("model-v2")
-    assert state["value"] == setting
+def test_bundle_has_the_approved_model_and_no_other_files(tmp_path, monkeypatch):
+    files = {"model.joblib": b"m", "metadata.json": b"{}",
+             "approval.json": json.dumps(registry.approval_record(registry.APPROVED, b"m", by="reviewer")).encode()}
+    monkeypatch.setattr(registry, "download", lambda repo, version, name: files[name])
+    build_bundle.build("a/b", "model-v1", tmp_path / "bundle")
+    found = {str(p.relative_to(tmp_path / "bundle")).replace("\\", "/") for p in (tmp_path / "bundle").rglob("*") if p.is_file()}
+    assert found == {"main.py", "inference.py", "requirements.txt", ".python-version",
+                     "live_model/model.joblib", "live_model/metadata.json"}
 
 
 def test_build_and_release_are_separate():
-    assert "secrets." not in WF["train-pipeline"] and "RENDER" not in WF["train-pipeline"]
+    assert "secrets." not in WF["train-pipeline"] and "VERCEL" not in WF["train-pipeline"]
     deploy = WF["deploy-model"]
     assert yaml.safe_load(deploy)["jobs"]["deploy"]["environment"] == "production"
-    assert deploy.index("registry.py check") < deploy.index("deploy_render.py") < deploy.index("smoke_test.py")
-    assert yaml.safe_load((ROOT / "render.yaml").read_text())["services"][0]["autoDeployTrigger"] == "off"
+    assert deploy.index("build_bundle.py") < deploy.index("vercel@") < deploy.index("smoke_test.py")
+    assert not any("vercel@" in text for name, text in WF.items() if name != "deploy-model")
 
 
 def test_only_models_that_pass_the_gate_are_registered_and_they_wait():
@@ -104,8 +96,8 @@ def test_only_models_that_pass_the_gate_are_registered_and_they_wait():
 
 
 def test_no_secrets_in_the_repository():
-    pattern = re.compile(r"AIza[\w-]{35}|rnd_[A-Za-z0-9]{20,}|gh[pousr]_[A-Za-z0-9]{36}|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY")
-    skip = {".git", ".venv", "tmp", "live_model", "__pycache__", ".pytest_cache"}
+    pattern = re.compile(r"AIza[\w-]{35}|vc[a-z]_[A-Za-z0-9]{24,}|gh[pousr]_[A-Za-z0-9]{36}|(?:AKIA|ASIA)[A-Z0-9]{16}|-----BEGIN [A-Z ]*PRIVATE KEY")
+    skip = {".git", ".venv", "tmp", "bundle", "__pycache__", ".pytest_cache"}
     for f in ROOT.rglob("*"):
         if f.is_file() and not skip & set(f.relative_to(ROOT).parts) and f.suffix not in {".png", ".pyc"}:
             assert not pattern.search(f.read_text(encoding="utf-8", errors="ignore")), f

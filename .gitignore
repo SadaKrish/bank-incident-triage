@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 tmp/
-live_model/
+bundle/
+.vercel/
 .env
 *.pem

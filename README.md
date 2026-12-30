@@ -14,7 +14,7 @@ All data is **synthetic**. Every name, NIC, phone, account and card number is in
 |---|---|
 | ML pipeline, release gate, approval, deployment | GitHub Actions |
 | Model registry | GitHub Releases, with an approval record for each version |
-| Live model with a secret key | Render (free web service) |
+| Live model with a secret key | Vercel (free Hobby plan) |
 | Foundation model and safety check | Google Gemini API (two models) |
 
 ## What is in this repository
@@ -24,10 +24,10 @@ All data is **synthetic**. Every name, NIC, phone, account and card number is in
 | `data/` | Generator and the 1,800 synthetic tickets |
 | `ml/` | Preprocess, train, evaluate, release gate, prediction code |
 | `registry/` | Model versions, approval record and the check before deployment |
-| `service/`, `render.yaml` | The live model as a web service, and its Render configuration |
+| `service/` | The live model as a web service |
 | `app/triage/` | Masking, safety check, routing, note writing, validation, fallbacks |
 | `.github/workflows/` | `ci`, `train-pipeline`, `approve-model`, `deploy-model`, `triage-demo` |
-| `scripts/` | Deployment, smoke test, scenarios |
+| `scripts/` | Deployment files, smoke test, scenarios |
 | `tests/` | Automated tests, including the local release-gate failure test |
 
 ## Run on a laptop (no cloud)
@@ -48,18 +48,22 @@ cd app && python -m triage.cli ../events/fraud_with_pii.json --offline
 
 ## Set up the cloud parts (once)
 
-The repository must be **public**: on the free GitHub plan, required reviewers only work in public repositories, and Render downloads the model from its release page.
+The repository must be **public**: on the free GitHub plan, required reviewers only work in public repositories.
 
-1. **Render:** New > Blueprint > choose this repository > Apply. The first build has no model, which is expected. Copy the service address and the service ID (`srv-...`, in the page address). In Environment, copy `ROUTER_API_KEY`. In Account Settings, create an API key.
-2. **GitHub:** Settings > Environments. Create three environments:
+1. **Vercel:** create a free Hobby account and an access token (Account Settings > Tokens). No project is needed; the first deployment creates it.
+2. **Gemini:** create a free API key in Google AI Studio.
+3. **GitHub:** Settings > Environments and Settings > Secrets and variables > Actions:
 
-| Environment | Protection | Secrets | Variables |
-|---|---|---|---|
-| `model-approval` | Required reviewer: you | none | none |
-| `production` | none needed | `RENDER_API_KEY`, `ROUTER_API_KEY` | `ROUTER_URL`, `RENDER_SERVICE_ID` |
-| `triage-app` | none needed | `ROUTER_API_KEY`, `GEMINI_API_KEY` | `ROUTER_URL` |
+| Where | Name | Value |
+|---|---|---|
+| Environment `model-approval` | Required reviewer | you |
+| Environment `production` | secret `VERCEL_TOKEN` | the Vercel token |
+| Repository secret | `ROUTER_API_KEY` | a long random password that you invent |
+| Repository secret | `GEMINI_API_KEY` | the Gemini key |
 
-Keys go only into GitHub and Render secrets. They are never written in a file here.
+The live address is `https://bank-incident-router-YOUR-GITHUB-NAME.vercel.app`. If Vercel gives you a different one, save it as the repository variable `ROUTER_URL`.
+
+Keys go only into GitHub secrets. They are never written in a file here.
 
 ## Run it
 
@@ -73,12 +77,12 @@ In the Actions tab, choose a workflow and press **Run workflow**.
 
 **Rollback:** run **deploy-model** with an older Approved version. Show the versions with `python registry/registry.py list --repo OWNER/bank-incident-triage`.
 
-**Clean up:** delete the Render service, the Render API key and the Gemini API key.
+**Clean up:** delete the Vercel project, the Vercel token and the Gemini API key.
 
 ## Reused work and own contributions
 
 **Reused or adapted** from the workshop by Ravindu Nirmal Fernando (28 November 2026), repositories: TODO link 1, TODO link 2
-- The overall pattern: train, evaluate, conditional gate, register as pending, a person approves, a separate GitHub Actions deployment, and a safety check around both models. The workshop used AWS; this version uses GitHub, Render and Gemini instead.
+- The overall pattern: train, evaluate, conditional gate, register as pending, a person approves, a separate GitHub Actions deployment, and a safety check around both models. The workshop used AWS; this version uses GitHub, Vercel and Gemini instead.
 
 **AI assistance:** the initial code and documents were drafted with Claude (Anthropic).
 

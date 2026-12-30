@@ -5,7 +5,7 @@ import pytest
 
 from triage.cli import BadWriter, Down
 from triage import clients
-from triage.clients import DependencyError, GeminiGuardrail, GeminiWriter, RenderRouter
+from triage.clients import DependencyError, GeminiGuardrail, GeminiWriter, LiveRouter
 from triage.pii import mask
 from triage.service import REVIEW_QUEUE, TriageService
 from triage.validation import OutputRejected, parse_note
@@ -197,4 +197,4 @@ def test_service_that_does_not_answer(monkeypatch):
     monkeypatch.setenv("ROUTER_API_KEY", "k")
     monkeypatch.setattr(clients.time, "sleep", lambda _: None)
     with pytest.raises(DependencyError):
-        RenderRouter().route("a", "b")
+        LiveRouter().route("a", "b")
