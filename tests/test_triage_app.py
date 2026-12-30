@@ -179,6 +179,21 @@ def test_key_travels_in_a_header_and_never_in_the_address(gemini):
     assert headers == {"x-goog-api-key": "k"} and "key" not in url
 
 
+def test_backup_model_is_used_when_the_first_is_busy(monkeypatch):
+    used = []
+
+    def post(url, *_, **__):
+        used.append(url)
+        if len(used) == 1:
+            raise DependencyError("HTTP503")
+        return answer('{"categories": []}')
+
+    monkeypatch.setenv("GEMINI_API_KEY", "k")
+    monkeypatch.setattr(clients, "post_json", post)
+    assert GeminiGuardrail().check("text", "INPUT")["blocked"] is False
+    assert len(used) == 2 and used[0] != used[1]
+
+
 def test_gemini_safety_stop_rejects_the_note(gemini):
     gemini[0]["r"] = answer("", finishReason="SAFETY")
     with pytest.raises(OutputRejected, match="provider_safety_filter"):

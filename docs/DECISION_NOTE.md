@@ -8,7 +8,7 @@
 
 **Foundation model safety.** (1) Names, NICs, phones, e-mails, accounts, cards and secrets are masked in the app before any call. (2) A second Gemini model checks the masked ticket for prompt attacks, threats, abuse and missed personal data. (3) The answer must match a fixed JSON structure. (4) Answers with personal data, invented numbers, requests for an OTP or PIN, direct database changes or disabled controls are rejected by fixed rules. (5) The checker model reads the final note too. One retry is allowed, then a fixed template is used.
 
-**Failure handling.** Router down or confidence below 0.50: a person chooses the team. Foundation model down: routing still works and a template note is used. Safety check down or unclear: the foundation model is not asked to write. Calls have timeouts and one retry. Logs never contain ticket text.
+**Failure handling.** Router down or confidence below 0.50: a person chooses the team. Foundation model down: routing still works and a template note is used. Safety check down or unclear: the foundation model is not asked to write. Calls have timeouts, one retry and a backup Gemini model for busy times. Logs never contain ticket text.
 
 **Rollback.** *Automatic:* if a build fails, Vercel keeps the old version live. *Manual:* (1) find the last good Approved version with `registry.py list`; (2) mark the faulty version Rejected with `approve-model`; (3) run `deploy-model` with the older version. *Verify:* the smoke test checks that the service reports the older version, refuses calls without the key and answers the golden tickets correctly.
 

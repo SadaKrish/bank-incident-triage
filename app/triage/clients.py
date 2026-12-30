@@ -1,5 +1,6 @@
 """Thin wrappers around the cloud services. Every failure becomes one DependencyError."""
 import json
+import logging
 import os
 import time
 import urllib.error
@@ -7,9 +8,11 @@ import urllib.request
 
 from .validation import OutputRejected
 
+log = logging.getLogger("triage")
 GEMINI = "https://generativelanguage.googleapis.com/v1beta/models"
-WRITER_MODEL = os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite"
-GUARD_MODEL = os.environ.get("GEMINI_GUARD_MODEL") or "gemini-3.1-flash-lite"  # a second model checks the first
+# The first model in each list is used; the next one is only a backup when Google answers "busy".
+WRITER_MODELS = (os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash-lite,gemini-3.6-flash").split(",")
+GUARD_MODELS = (os.environ.get("GEMINI_GUARD_MODEL") or "gemini-3.1-flash-lite,gemini-2.5-flash-lite").split(",")
 SAFETY = [{"category": f"HARM_CATEGORY_{c}", "threshold": "BLOCK_MEDIUM_AND_ABOVE"}
           for c in ("HARASSMENT", "HATE_SPEECH", "SEXUALLY_EXPLICIT", "DANGEROUS_CONTENT")]
 
@@ -53,16 +56,22 @@ class ProviderBlocked(Exception):
     """Gemini's own safety filter stopped the request or the answer."""
 
 
-def gemini(model, system, prompt):
+def gemini(models, system, prompt):
     key = os.environ.get("GEMINI_API_KEY", "")
     if not key:
         raise DependencyError("GeminiNotConfigured")
-    r = post_json(f"{GEMINI}/{model}:generateContent",
-                  {"systemInstruction": {"parts": [{"text": system}]},
-                   "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-                   "safetySettings": SAFETY,
-                   "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 4096}},
-                  {"x-goog-api-key": key})
+    body = {"systemInstruction": {"parts": [{"text": system}]},
+            "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+            "safetySettings": SAFETY,
+            "generationConfig": {"responseMimeType": "application/json", "maxOutputTokens": 4096}}
+    for i, model in enumerate(models, 1):
+        try:
+            r = post_json(f"{GEMINI}/{model.strip()}:generateContent", body, {"x-goog-api-key": key})
+            break
+        except DependencyError as e:
+            log.warning("%s: %s", model, e)
+            if i == len(models):
+                raise
     if r.get("promptFeedback", {}).get("blockReason"):
         raise ProviderBlocked("prompt")
     candidate = (r.get("candidates") or [{}])[0]
@@ -79,7 +88,7 @@ class GeminiWriter:
 
     def write(self, system, prompt):
         try:
-            return gemini(WRITER_MODEL, system, prompt)
+            return gemini(WRITER_MODELS, system, prompt)
         except ProviderBlocked:
             raise OutputRejected("provider_safety_filter") from None
 
@@ -102,7 +111,7 @@ class GeminiGuardrail:
 
     def check(self, text, source):
         try:
-            answer = json.loads(gemini(GUARD_MODEL, GUARD_SYSTEM, f"Source: {source}\n<text>\n{text}\n</text>"))
+            answer = json.loads(gemini(GUARD_MODELS, GUARD_SYSTEM, f"Source: {source}\n<text>\n{text}\n</text>"))
             found = set(answer["categories"])
             if not found <= CATEGORIES:
                 raise ValueError
