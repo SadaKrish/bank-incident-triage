@@ -1,0 +1,89 @@
+# BUILD lane: prepare -> train -> evaluate -> register (or reject). It has no access to the deployment keys.
+name: train-pipeline
+on:
+  workflow_dispatch:
+    inputs:
+      min_macro_f1:
+        description: "Normal rule is 0.85. Use 0.99 to show a rejected model."
+        default: "0.85"
+permissions:
+  contents: read
+concurrency: train-pipeline
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version-file: .python-version, cache: pip, cache-dependency-path: "requirements-*.txt" }
+      - run: pip install -r requirements-dev.txt
+      - run: python ml/preprocess.py
+      - uses: actions/upload-artifact@v4
+        with: { name: data, path: tmp/prep }
+  train:
+    needs: prepare
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version-file: .python-version, cache: pip, cache-dependency-path: "requirements-*.txt" }
+      - run: pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: tmp/prep }
+      - run: python ml/train.py --release "model-v${GITHUB_RUN_NUMBER}"
+      - uses: actions/upload-artifact@v4
+        with: { name: model, path: tmp/model }
+  evaluate:
+    needs: train
+    runs-on: ubuntu-latest
+    outputs:
+      passed: ${{ steps.gate.outputs.passed }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version-file: .python-version, cache: pip, cache-dependency-path: "requirements-*.txt" }
+      - run: pip install -r requirements-dev.txt
+      - uses: actions/download-artifact@v4
+        with: { name: data, path: tmp/prep }
+      - uses: actions/download-artifact@v4
+        with: { name: model, path: tmp/model }
+      - run: python ml/evaluate.py --min-macro-f1 "$MIN_F1"
+        env:
+          MIN_F1: ${{ inputs.min_macro_f1 }}
+      - id: gate
+        name: Release gate
+        run: |
+          echo "passed=$(jq -r .gate.passed tmp/eval/evaluation.json)" >> "$GITHUB_OUTPUT"
+          { echo "### Release gate"; echo '```json'; cat tmp/eval/evaluation.json; echo; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: evaluation, path: tmp/eval }
+  register:
+    needs: evaluate
+    if: needs.evaluate.outputs.passed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write   # only this job may add a version to the registry
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: model, path: out }
+      - uses: actions/download-artifact@v4
+        with: { name: evaluation, path: out }
+      - run: python3 registry/write_approval.py --status PendingApproval --model out/model.joblib --run-url "$RUN_URL"
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Register as PendingApproval
+        run: |
+          gh release create "model-v${GITHUB_RUN_NUMBER}" out/model.joblib out/metadata.json out/evaluation.json out/approval.json \
+            --target "$GITHUB_SHA" --prerelease --title "model-v${GITHUB_RUN_NUMBER} (PendingApproval)" \
+            --notes "Passed the release gate: $(jq -c .metrics out/evaluation.json). Waiting for a person to approve it."
+        env:
+          GH_TOKEN: ${{ github.token }}
+  rejected:
+    needs: evaluate
+    if: needs.evaluate.outputs.passed != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::The model failed the release gate and was NOT registered."
+          exit 1

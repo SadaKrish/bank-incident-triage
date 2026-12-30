@@ -1,0 +1,14 @@
+# Render reads this file and creates the service. MODEL_VERSION is set later by deploy-model.
+services:
+  - type: web
+    name: bank-incident-router
+    runtime: python
+    plan: free
+    region: singapore
+    buildCommand: pip install -r requirements-serve.txt && python scripts/fetch_model.py
+    startCommand: uvicorn main:app --app-dir service --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    autoDeployTrigger: "off"   # only the deploy-model workflow may release
+    envVars:
+      - key: ROUTER_API_KEY
+        generateValue: true    # Render creates the secret; it is never in this repository

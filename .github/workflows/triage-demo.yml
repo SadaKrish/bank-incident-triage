@@ -1,0 +1,28 @@
+# USE lane: runs the triage application against the live model and Gemini. No laptop needed.
+name: triage-demo
+on:
+  workflow_dispatch:
+    inputs:
+      scenario:
+        type: choice
+        options: [all, payment, fraud_with_pii, harmful, unclear, unsafe_output, model_down, router_down, guardrail_down]
+permissions:
+  contents: read
+concurrency: triage-demo
+jobs:
+  triage:
+    runs-on: ubuntu-latest
+    environment: triage-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version-file: .python-version }
+      - run: pip install -r requirements-serve.txt
+      - run: bash scripts/scenarios.sh "$SCENARIO"
+        env:
+          SCENARIO: ${{ inputs.scenario }}
+          ROUTER_URL: ${{ vars.ROUTER_URL }}
+          ROUTER_API_KEY: ${{ secrets.ROUTER_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_GUARD_MODEL: ${{ vars.GEMINI_GUARD_MODEL }}

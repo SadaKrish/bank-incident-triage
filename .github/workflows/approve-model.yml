@@ -1,0 +1,41 @@
+# A person decides about a registered version. The model-approval environment makes GitHub wait for the reviewer.
+name: approve-model
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Model version, for example model-v3"
+        required: true
+      decision:
+        type: choice
+        options: [Approved, Rejected]
+      comment:
+        description: "Why? For example: metrics checked, cyber recall is 0.92"
+        required: true
+permissions:
+  contents: write
+  actions: read
+concurrency: model-registry
+jobs:
+  decide:
+    runs-on: ubuntu-latest
+    environment: model-approval
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      DECISION: ${{ inputs.decision }}
+      COMMENT: ${{ inputs.comment }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Record the decision
+        run: |
+          [[ "$VERSION" =~ ^model-v[0-9]+$ ]] || { echo "::error::Use a version such as model-v3"; exit 1; }
+          reviewer=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/approvals" --jq '.[-1].user.login // empty')
+          [[ -n "$reviewer" ]] || { echo "::error::No reviewer. Add a required reviewer to the model-approval environment."; exit 1; }
+          gh release download "$VERSION" --pattern model.joblib --pattern evaluation.json --dir out
+          jq -e .gate.passed out/evaluation.json
+          python3 registry/write_approval.py --status "$DECISION" --model out/model.joblib --by "$reviewer" --run-url "$RUN_URL" --comment "$COMMENT"
+          gh release upload "$VERSION" out/approval.json --clobber
+          pre=true; [[ "$DECISION" == Approved ]] && pre=false
+          gh release edit "$VERSION" --prerelease="$pre" --title "$VERSION ($DECISION)"

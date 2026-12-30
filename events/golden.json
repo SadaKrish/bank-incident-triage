@@ -1,0 +1,9 @@
+[
+  {"short_description": "Unauthorised transfer reported by customer", "description": "Customer gave the OTP to a caller pretending to be from the bank, suspected fraud.", "expected": "CYBER-SECURITY"},
+  {"short_description": "Phishing email received by staff", "description": "One user clicked the link and typed the password.", "expected": "CYBER-SECURITY"},
+  {"short_description": "ATM did not dispense cash but account debited", "description": "The ATM shows a cash dispenser fault.", "expected": "CARDS-ATM"},
+  {"short_description": "CEFTS transfer pending for hours", "description": "Interbank payment gateway returns timeout for outgoing transfers.", "expected": "PAYMENTS"},
+  {"short_description": "Mobile banking app crashes at login", "description": "The app closes itself after the latest update.", "expected": "DIGITAL-BANKING"},
+  {"short_description": "End of day batch not completed", "description": "The batch stopped at the interest calculation step.", "expected": "CORE-BANKING"},
+  {"short_description": "Branch network down", "description": "The branch lost its WAN link and no PC can reach the data centre.", "expected": "INFRA-NETWORK"}
+]

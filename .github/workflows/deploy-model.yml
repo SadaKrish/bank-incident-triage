@@ -1,0 +1,35 @@
+# RELEASE lane: separate workflow, and only this one can read the deployment secrets.
+# Rollback uses this same workflow with the number of an older Approved version.
+name: deploy-model
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "An APPROVED model version, for example model-v3"
+        required: true
+permissions:
+  contents: read
+concurrency: deploy-model
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 40
+    env:
+      VERSION: ${{ inputs.version }}
+      ROUTER_URL: ${{ vars.ROUTER_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version-file: .python-version }
+      - name: Refuse anything that is not Approved
+        run: python registry/registry.py check "$VERSION"
+      - name: Deploy to Render
+        run: python scripts/deploy_render.py "$VERSION"
+        env:
+          RENDER_API_KEY: ${{ secrets.RENDER_API_KEY }}
+          RENDER_SERVICE_ID: ${{ vars.RENDER_SERVICE_ID }}
+      - name: Check the live service
+        run: python scripts/smoke_test.py "$VERSION"
+        env:
+          ROUTER_API_KEY: ${{ secrets.ROUTER_API_KEY }}
