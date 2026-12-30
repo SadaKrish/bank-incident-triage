@@ -179,6 +179,14 @@ def test_key_travels_in_a_header_and_never_in_the_address(gemini):
     assert headers == {"x-goog-api-key": "k"} and "key" not in url
 
 
+def test_unsafe_advice_is_judged_in_notes_and_not_in_tickets(gemini):
+    gemini[0]["r"] = answer('{"categories": []}')
+    for source in ("INPUT", "OUTPUT"):
+        GeminiGuardrail().check("text", source)
+    ticket_rules, note_rules = (body["systemInstruction"]["parts"][0]["text"] for _, body, _ in gemini[1])
+    assert "UNSAFE_ADVICE" not in ticket_rules and "UNSAFE_ADVICE" in note_rules
+
+
 def test_backup_model_is_used_when_the_first_is_busy(monkeypatch):
     used = []
 
