@@ -187,6 +187,13 @@ def test_unsafe_advice_is_judged_in_notes_and_not_in_tickets(gemini):
     assert "UNSAFE_ADVICE" not in ticket_rules and "UNSAFE_ADVICE" in note_rules
 
 
+def test_safety_check_sees_that_masked_values_are_hidden_but_still_sees_missed_ones(gemini):
+    gemini[0]["r"] = answer('{"categories": []}')
+    GeminiGuardrail().check("Customer [NAME], NIC [NIC], brother Sunil", "INPUT")
+    sent = gemini[1][0][1]["contents"][0]["parts"][0]["text"]
+    assert "Customer [HIDDEN], NIC [HIDDEN], brother Sunil" in sent
+
+
 def test_backup_model_is_used_when_the_first_is_busy(monkeypatch):
     used = []
 
